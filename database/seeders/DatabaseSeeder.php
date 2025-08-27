@@ -4,24 +4,36 @@ namespace Database\Seeders;
 
 use Illuminate\Database\Seeder;
 use App\Models\User;
+use Illuminate\Support\Facades\Hash;
 
 class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
-        // Първо пълним домейна: категории и ястия
+        // 1) Домейн данни
         $this->call([
             CategorySeeder::class,
             DishSeeder::class,
         ]);
 
-        // Опционално: създай си и един админ/тест потребител
-        User::factory()->create([
-            'name'  => 'Admin',
-            'email' => 'admin@example.com',
-            // Ако искаш изрично парола:
-            // 'password' => bcrypt('admin123'),
-            // Иначе фабриката ще сложи 'password' по подразбиране.
-        ]);
+        // 2) Админ потребител (updateOrCreate -> без дублиране)
+        User::updateOrCreate(
+            ['email' => 'admin@example.com'],
+            [
+                'name'     => 'Admin',
+                'password' => Hash::make('admin123'), // смени по-късно!
+                'is_admin' => true,
+            ]
+        );
+
+        // (опционално) нормален потребител за тест
+        User::updateOrCreate(
+            ['email' => 'user@example.com'],
+            [
+                'name'     => 'Normal User',
+                'password' => Hash::make('user123'),
+                'is_admin' => false,
+            ]
+        );
     }
 }
