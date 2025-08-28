@@ -21,7 +21,8 @@ Route::get('dishes/{dish}', [DishController::class, 'show']);
 Route::get('menu', [LunchMenuController::class, 'index']);
 
 // Login (връща Sanctum токен)
-Route::post('login', [AuthController::class, 'login']);
+Route::post('login', [AuthController::class, 'login'])->middleware('throttle:login');
+
 
 /*
 |--------------------------------------------------------------------------
@@ -29,13 +30,12 @@ Route::post('login', [AuthController::class, 'login']);
 |--------------------------------------------------------------------------
 */
 Route::middleware('auth:sanctum')->group(function () {
+    Route::get('me', [AuthController::class, 'me']);          // ← добави това
 
-    // logout за текущия токен
     Route::post('logout', [AuthController::class, 'logout']);
+    Route::post('logout-all', [AuthController::class, 'logoutAll']);
 
-    // Само за админ
     Route::middleware('is.admin')->group(function () {
-        // Всички CRUD без четящите index/show (те са публични по-горе)
         Route::apiResource('categories', CategoryController::class)->except(['index', 'show']);
         Route::apiResource('dishes', DishController::class)->except(['index', 'show']);
     });

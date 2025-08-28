@@ -25,6 +25,7 @@ Thumbs.db
 /storage/framework/views/
 
 # Качени файлове
+/storage/app/*
 /storage/app/public/
 
 # Public symlink / Vite build

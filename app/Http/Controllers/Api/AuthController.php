@@ -9,51 +9,61 @@ use App\Models\User;
 
 class AuthController extends Controller
 {
-    // POST /api/auth/login
+    // POST /api/login   (или /api/auth/login според routes/api.php)
     public function login(Request $request)
     {
         $data = $request->validate([
             'email'    => ['required','email'],
-            'password' => ['required'],
+            'password' => ['required','string'],
         ]);
 
         $user = User::where('email', $data['email'])->first();
 
-        if (!$user || !Hash::check($data['password'], $user->password)) {
-            return response()->json(['message' => 'Невалидни данни.'], 422);
+        if (! $user || ! Hash::check($data['password'], $user->password)) {
+            return response()->json([
+                'message' => 'Невалидни данни за вход.'
+            ], 401); // <- правилно: Unauthorized
         }
 
-        // токен за API
-        $token = $user->createToken('web')->plainTextToken;
+        $token = $user->createToken('api')->plainTextToken;
 
         return response()->json([
-            'token' => $token,
-            'user'  => [
+            'access_token' => $token,
+            'token_type'   => 'Bearer', // <- яснота за клиента
+            'user' => [
                 'id'       => $user->id,
                 'name'     => $user->name,
                 'email'    => $user->email,
-                'is_admin' => (bool)$user->is_admin,
+                'is_admin' => (bool) $user->is_admin,
             ],
-        ]);
+        ], 201); // <- Created (създадохме нов токен)
     }
 
-    // POST /api/auth/logout
+    // POST /api/logout
     public function logout(Request $request)
     {
-        // само текущия токен
-        $request->user()->currentAccessToken()->delete();
-        return response()->json([], 204);
+        $request->user()?->currentAccessToken()?->delete();
+        return response()->noContent(); // <- 204 без тяло
     }
 
-    // GET /api/auth/me
+    // (по желание) POST /api/logout-all
+    public function logoutAll(Request $request)
+    {
+        $request->user()?->tokens()->delete();
+        return response()->noContent(); // <- 204
+    }
+
+    // GET /api/me
     public function me(Request $request)
     {
         $u = $request->user();
         return response()->json([
-            'id'       => $u->id,
-            'name'     => $u->name,
-            'email'    => $u->email,
-            'is_admin' => (bool)$u->is_admin,
-        ]);
+            'data' => [
+                'id' => $u->id,
+                'name' => $u->name,
+                'email' => $u->email,
+                'is_admin' => (bool) $u->is_admin,
+            ]
+        ], 200);
     }
 }
