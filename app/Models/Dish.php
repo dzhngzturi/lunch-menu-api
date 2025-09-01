@@ -15,7 +15,8 @@ class Dish extends Model
         'description',
         'price',
         'image',
-        'menu_type',  
+        'menu_type',
+        'station'
     ];
 
     // ще излиза автоматично в JSON
@@ -34,4 +35,10 @@ class Dish extends Model
     protected $casts = [
         'menu_type' => MenuType::class,
     ];
+
+    public function scopeStation($q, string $station)
+    {
+        return $q->where('station', $station);
+    }
+    
 }

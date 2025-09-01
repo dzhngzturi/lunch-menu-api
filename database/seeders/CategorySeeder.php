@@ -9,7 +9,7 @@ class CategorySeeder extends Seeder
 {
     public function run(): void
     {
-        foreach (['Супи','Основни','Десерти','Безалкохолни'] as $name) {
+        foreach (['Супи','Основни','Десерти','Безалкохолни напитки'] as $name) {
             Category::firstOrCreate(['name' => $name]);
         }
     }

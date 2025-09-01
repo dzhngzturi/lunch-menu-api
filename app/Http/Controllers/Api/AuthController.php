@@ -9,7 +9,7 @@ use App\Models\User;
 
 class AuthController extends Controller
 {
-    // POST /api/login   (или /api/auth/login според routes/api.php)
+    // POST /api/login
     public function login(Request $request)
     {
         $data = $request->validate([
@@ -19,50 +19,57 @@ class AuthController extends Controller
 
         $user = User::where('email', $data['email'])->first();
 
-        if (! $user || ! Hash::check($data['password'], $user->password)) {
+        if (!$user || !Hash::check($data['password'], $user->password)) {
             return response()->json([
                 'message' => 'Невалидни данни за вход.'
-            ], 401); // <- правилно: Unauthorized
+            ], 401);
         }
 
         $token = $user->createToken('api')->plainTextToken;
 
+        // НОРМАЛИЗАЦИЯ: ако няма колоната `role`, derive от is_admin
+        $role = $user->role ?? ($user->is_admin ? 'admin' : 'staff');
+
         return response()->json([
             'access_token' => $token,
-            'token_type'   => 'Bearer', // <- яснота за клиента
+            'token_type'   => 'Bearer',
             'user' => [
                 'id'       => $user->id,
                 'name'     => $user->name,
                 'email'    => $user->email,
                 'is_admin' => (bool) $user->is_admin,
+                'role'     => $role,              // <-- важно за фронтенда
             ],
-        ], 201); // <- Created (създадохме нов токен)
+        ], 201);
     }
 
     // POST /api/logout
     public function logout(Request $request)
     {
         $request->user()?->currentAccessToken()?->delete();
-        return response()->noContent(); // <- 204 без тяло
+        return response()->noContent(); // 204
     }
 
-    // (по желание) POST /api/logout-all
+    // POST /api/logout-all
     public function logoutAll(Request $request)
     {
         $request->user()?->tokens()->delete();
-        return response()->noContent(); // <- 204
+        return response()->noContent(); // 204
     }
 
     // GET /api/me
     public function me(Request $request)
     {
         $u = $request->user();
+        $role = $u->role ?? ($u->is_admin ? 'admin' : 'staff');
+
         return response()->json([
             'data' => [
-                'id' => $u->id,
-                'name' => $u->name,
-                'email' => $u->email,
+                'id'       => $u->id,
+                'name'     => $u->name,
+                'email'    => $u->email,
                 'is_admin' => (bool) $u->is_admin,
+                'role'     => $role,              // <-- също тук
             ]
         ], 200);
     }

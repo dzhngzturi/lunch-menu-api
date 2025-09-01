@@ -8,15 +8,16 @@ class StoreDishRequest extends FormRequest
 {
     public function authorize(): bool { return true; }
 
-    public function rules(): array
+     public function rules(): array
     {
         return [
-        'category_id' => ['required','integer','exists:categories,id'],
-        'name'        => ['required','string','max:255'],
-        'description' => ['nullable','string'],
-        'price'       => ['required','numeric','min:0'],
-        'image'       => ['nullable','image'],
-        'menu_type'   => ['required','in:regular,lunch,both'],
-    ];
+            'category_id' => ['required','integer','exists:categories,id'],
+            'name'        => ['required','string','max:255'],
+            'description' => ['nullable','string'],
+            'price'       => ['required','numeric','min:0'],
+            'image'       => ['nullable','file','image','max:4096'],
+            'menu_type'   => ['required','in:regular,lunch,both'],
+            'station'     => ['required','in:kitchen,bar'], // ← важно
+        ];
     }
 }

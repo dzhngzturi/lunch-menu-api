@@ -9,8 +9,9 @@ class EnsureUserIsAdmin
 {
     public function handle(Request $request, Closure $next)
     {
-        if (!$request->user() || !$request->user()->is_admin) {
-            return response()->json(['message' => 'Забранено'], 403);
+        $user = $request->user();
+        if (! $user || ! $user->is_admin) {
+            return response()->json(['message' => 'Forbidden'], 403);
         }
         return $next($request);
     }

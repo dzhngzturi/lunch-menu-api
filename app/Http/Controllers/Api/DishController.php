@@ -15,37 +15,44 @@ class DishController extends Controller
     // GET /api/dishes?menu_type=lunch|regular
     public function index(Request $request): JsonResponse
     {
+        $isPriv = $request->user() && in_array($request->user()->role, ['admin','staff'], true);
+
+        $columns = ['id','category_id','name','description','price','image','menu_type'];
+        if ($isPriv) $columns[] = 'station'; // ⬅️ само за логнати admin/staff
+
         $q = Dish::with('category:id,name')
-            ->select('id','category_id','name','description','price','image','menu_type')
+            ->select($columns)
             ->orderByDesc('id');
 
         $menuType = $request->query('menu_type');
-        if ($menuType === 'lunch') {
-            $q->whereIn('menu_type', ['lunch', 'both']);
-        } elseif ($menuType === 'regular') {
-            $q->whereIn('menu_type', ['regular', 'both']);
-        }
-        // ако няма параметър -> всичко
+        if ($menuType === 'lunch')       $q->whereIn('menu_type', ['lunch', 'both']);
+        elseif ($menuType === 'regular') $q->whereIn('menu_type', ['regular', 'both']);
 
-        $dishes = $q->get();
-
-        return response()->json(['data' => $dishes]);
+        return response()->json(['data' => $q->get()]);
     }
 
     // GET /api/dishes/{dish}
-    public function show(Dish $dish): JsonResponse
+    public function show(Request $request, Dish $dish): JsonResponse
     {
-        // include category и menu_type идва автоматично (моделът има cast)
-        return response()->json(['data' => $dish->load('category:id,name')]);
+        $isPriv = $request->user() && in_array($request->user()->role, ['admin','staff'], true);
+        $dish->load('category:id,name');
+
+        if (!$isPriv) {
+            // скрий station за публични
+            unset($dish->station);
+        }
+
+        return response()->json(['data' => $dish]);
     }
 
-    // POST /api/dishes   (multipart за снимка)
+    // POST /api/dishes   (multipart за снимка) — само admin (по middleware)
     public function store(StoreDishRequest $request): JsonResponse
     {
         $data = $request->validated();
 
-        // дефолт, ако не дойде (въпреки че валидаторът го изисква)
+        // safety default (ако решиш да направиш menu_type optional)
         $data['menu_type'] = $data['menu_type'] ?? 'regular';
+        // station идва от $data (валидирано) и влиза в fillable
 
         if ($request->hasFile('image')) {
             if (!Storage::disk('public')->exists('meals')) {
@@ -76,12 +83,13 @@ class DishController extends Controller
 
         // ако липсва, запази текущото (като string), иначе това от заявката
         $data['menu_type'] = $data['menu_type'] ?? ($dish->menu_type?->value ?? 'regular');
+        // station е optional (sometimes) – ако липсва, не го пипаме
 
         $dish->update($data);
 
         return response()->json(['data' => $dish->load('category:id,name')]);
     }
-    
+
     // DELETE /api/dishes/{dish}
     public function destroy(Dish $dish): JsonResponse
     {

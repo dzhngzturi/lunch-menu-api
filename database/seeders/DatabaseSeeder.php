@@ -16,24 +16,25 @@ class DatabaseSeeder extends Seeder
             DishSeeder::class,
         ]);
 
-        // 2) Админ потребител (updateOrCreate -> без дублиране)
+        // 2) Админ потребител
         User::updateOrCreate(
             ['email' => 'admin@example.com'],
             [
                 'name'     => 'Admin',
                 'password' => Hash::make('admin123'), // смени по-късно!
-                'is_admin' => true,
+                'role'     => 'admin',
             ]
         );
 
-        // (опционално) нормален потребител за тест
+        // 3) Служител (staff)
         User::updateOrCreate(
-            ['email' => 'user@example.com'],
+            ['email' => 'staff@example.com'],
             [
-                'name'     => 'Normal User',
-                'password' => Hash::make('user123'),
-                'is_admin' => false,
+                'name'     => 'Staff User',
+                'password' => Hash::make('staff123'),
+                'role'     => 'staff',
             ]
         );
+
     }
 }

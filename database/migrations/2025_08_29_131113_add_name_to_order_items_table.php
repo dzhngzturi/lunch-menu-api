@@ -7,15 +7,15 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration {
     public function up(): void
     {
-        Schema::table('users', function (Blueprint $table) {
-            $table->boolean('is_admin')->default(false)->after('email');
+        Schema::table('order_items', function (Blueprint $table) {
+            $table->string('name')->after('dish_id'); // snapshot на името на ястието
         });
     }
 
     public function down(): void
     {
-        Schema::table('users', function (Blueprint $table) {
-            $table->dropColumn('is_admin');
+        Schema::table('order_items', function (Blueprint $table) {
+            $table->dropColumn('name');
         });
     }
 };

@@ -5,6 +5,8 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\LunchMenuController;
 use App\Http\Controllers\Api\CategoryController;
 use App\Http\Controllers\Api\DishController;
+use App\Http\Controllers\Api\OrderController;
+
 
 /*
 |--------------------------------------------------------------------------
@@ -30,13 +32,29 @@ Route::post('login', [AuthController::class, 'login'])->middleware('throttle:log
 |--------------------------------------------------------------------------
 */
 Route::middleware('auth:sanctum')->group(function () {
-    Route::get('me', [AuthController::class, 'me']);          // ← добави това
-
+    Route::get('me', [AuthController::class, 'me']);
     Route::post('logout', [AuthController::class, 'logout']);
     Route::post('logout-all', [AuthController::class, 'logoutAll']);
 
-    Route::middleware('is.admin')->group(function () {
-        Route::apiResource('categories', CategoryController::class)->except(['index', 'show']);
-        Route::apiResource('dishes', DishController::class)->except(['index', 'show']);
+    // ==== Orders ====
+    Route::middleware('role:admin,staff')->group(function () {
+        Route::get   ('orders',                     [OrderController::class, 'index']);
+        Route::post  ('orders',                     [OrderController::class, 'store']);
+        Route::patch ('orders/{order}/status',      [OrderController::class, 'updateStatus']);
+        Route::patch ('orders/items/{item}/status', [OrderController::class, 'updateItemStatus']);
+        Route::post('orders/{order}/items',  [OrderController::class, 'storeItem']);
+        Route::patch('orders/items/{item}', [OrderController::class, 'updateItem']);  // qty/note
+        Route::delete('orders/items/{item}', [OrderController::class, 'destroyItem']); // delete line
     });
+
+    Route::middleware('role:admin')->group(function () {
+        Route::delete('orders/{order}', [OrderController::class, 'destroy']);
+    });
+
+    // ==== Admin-only CRUD ====
+    Route::middleware('role:admin')->group(function () {
+        Route::apiResource('categories', CategoryController::class)->except(['index', 'show']);
+        Route::apiResource('dishes',     DishController::class)    ->except(['index', 'show']);
+    });
+
 });
