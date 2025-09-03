@@ -8,6 +8,7 @@ use App\Models\OrderItem;
 use App\Models\Dish;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use App\Events\OrderUpdated;
 
 class OrderController extends Controller
 {
@@ -64,8 +65,6 @@ class OrderController extends Controller
         ]);
     }
 
-    
-
     // POST /api/orders
     // body: { table_no?, customer_name?, notes?, items:[{dish_id, qty, note?}, ...] }
     public function store(Request $request)
@@ -116,6 +115,8 @@ class OrderController extends Controller
         $order->items()->saveMany($items);
         $order->total_cents = $total;
         $order->save();
+        // broadcast
+        event(new OrderUpdated($order->fresh('items')));
 
         return response()->json(['data' => $order->load('items')], 201);
     }
@@ -154,7 +155,8 @@ class OrderController extends Controller
         // Обнови сумата на поръчката
         $order->total_cents = (int) $order->total_cents + $subtotal;
         $order->save();
-
+        // broadcast
+        event(new OrderUpdated($order->fresh('items')));
         // Върни новия ред (можеш да върнеш и $order->fresh('items'), но за оптимизъм е достатъчно item)
         return response()->json([
             'data' => [
@@ -190,6 +192,8 @@ class OrderController extends Controller
             $after = $item->qty * $item->price_cents;
             $order->total_cents = max(0, (int)$order->total_cents - $before + $after);
             $order->save();
+            // broadcast
+            event(new OrderUpdated($order->fresh('items')));
         }
 
         return response()->json(['data' => $item]);
@@ -201,11 +205,12 @@ class OrderController extends Controller
         if ($order) {
             $order->total_cents = max(0, (int)$order->total_cents - $item->qty * $item->price_cents);
             $order->save();
+            // broadcast
+            event(new OrderUpdated($order->fresh('items')));
         }
         $item->delete();
         return response()->noContent();
     }
-
 
     // PATCH /api/orders/{order}/status  { "status": "ready" }
     public function updateStatus(Request $request, Order $order)
@@ -216,7 +221,8 @@ class OrderController extends Controller
 
         $order->status = $data['status'];
         $order->save();
-
+        // broadcast
+        event(new OrderUpdated($order->fresh('items')));
         return response()->json(['data' => $order->fresh('items')]);
     }
 
@@ -230,14 +236,17 @@ class OrderController extends Controller
         $item->status = $data['status'];
         $item->save();
 
-        // ако всички редове са done/cancel → order става done
         $order = $item->order()->with('items')->first();
         if ($order) {
+            // ако всички редове са done/cancel → order става done
             $allDoneOrCancel = $order->items->every(fn($i) => in_array($i->status, ['done','cancel'], true));
             if ($allDoneOrCancel && $order->status !== 'done') {
                 $order->status = 'done';
                 $order->save();
             }
+
+            // ВИНАГИ пращаме broadcast след промяната на item-а
+            event(new \App\Events\OrderUpdated($order->fresh('items')));
         }
 
         return response()->json(['data' => $item]);
