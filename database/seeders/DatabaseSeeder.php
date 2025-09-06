@@ -23,6 +23,7 @@ class DatabaseSeeder extends Seeder
                 'name'     => 'Admin',
                 'password' => Hash::make('admin123'), // смени по-късно!
                 'role'     => 'admin',
+                'is_active' => true,
             ]
         );
 

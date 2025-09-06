@@ -6,7 +6,7 @@ use App\Http\Controllers\Api\LunchMenuController;
 use App\Http\Controllers\Api\CategoryController;
 use App\Http\Controllers\Api\DishController;
 use App\Http\Controllers\Api\OrderController;
-
+use App\Http\Controllers\Api\StaffController;
 
 /*
 |--------------------------------------------------------------------------
@@ -25,13 +25,12 @@ Route::get('menu', [LunchMenuController::class, 'index']);
 // Login (връща Sanctum токен)
 Route::post('login', [AuthController::class, 'login'])->middleware('throttle:login');
 
-
 /*
 |--------------------------------------------------------------------------
-| Защитени API маршрути (изискват Sanctum токен)
+| Защитени API маршрути (изискват Sanctum токен + активен акаунт)
 |--------------------------------------------------------------------------
 */
-Route::middleware('auth:sanctum')->group(function () {
+Route::middleware(['auth:sanctum','active'])->group(function () { 
     Route::get('me', [AuthController::class, 'me']);
     Route::post('logout', [AuthController::class, 'logout']);
     Route::post('logout-all', [AuthController::class, 'logoutAll']);
@@ -42,9 +41,9 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post  ('orders',                     [OrderController::class, 'store']);
         Route::patch ('orders/{order}/status',      [OrderController::class, 'updateStatus']);
         Route::patch ('orders/items/{item}/status', [OrderController::class, 'updateItemStatus']);
-        Route::post('orders/{order}/items',  [OrderController::class, 'storeItem']);
-        Route::patch('orders/items/{item}', [OrderController::class, 'updateItem']);  // qty/note
-        Route::delete('orders/items/{item}', [OrderController::class, 'destroyItem']); // delete line
+        Route::post  ('orders/{order}/items',       [OrderController::class, 'storeItem']);
+        Route::patch ('orders/items/{item}',        [OrderController::class, 'updateItem']);  // qty/note
+        Route::delete('orders/items/{item}',        [OrderController::class, 'destroyItem']); // delete line
     });
 
     Route::middleware('role:admin')->group(function () {
@@ -55,6 +54,12 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::middleware('role:admin')->group(function () {
         Route::apiResource('categories', CategoryController::class)->except(['index', 'show']);
         Route::apiResource('dishes',     DishController::class)    ->except(['index', 'show']);
-    });
 
+        // ==== Staff (admin only) ==== 👇 НОВО
+        Route::get   ('staff',         [StaffController::class, 'index']);
+        Route::post  ('staff',         [StaffController::class, 'store']);
+        Route::get   ('staff/{user}',  [StaffController::class, 'show']);
+        Route::patch ('staff/{user}',  [StaffController::class, 'update']);
+        Route::delete('staff/{user}',  [StaffController::class, 'destroy']); // деактивира
+    });
 });

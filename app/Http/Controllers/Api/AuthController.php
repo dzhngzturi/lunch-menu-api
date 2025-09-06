@@ -17,30 +17,28 @@ class AuthController extends Controller
             'password' => ['required','string'],
         ]);
 
+        /** @var User|null $user */
         $user = User::where('email', $data['email'])->first();
 
         if (!$user || !Hash::check($data['password'], $user->password)) {
-            return response()->json([
-                'message' => 'Невалидни данни за вход.'
-            ], 401);
+            return response()->json(['message' => 'Невалидни данни за вход.'], 401);
         }
 
+        // Създаване на токен
         $token = $user->createToken('api')->plainTextToken;
 
-        // НОРМАЛИЗАЦИЯ: ако няма колоната `role`, derive от is_admin
-        $role = $user->role ?? ($user->is_admin ? 'admin' : 'staff');
-
+        // Вече разчитаме само на 'role' и 'is_active'
         return response()->json([
             'access_token' => $token,
             'token_type'   => 'Bearer',
             'user' => [
-                'id'       => $user->id,
-                'name'     => $user->name,
-                'email'    => $user->email,
-                'is_admin' => (bool) $user->is_admin,
-                'role'     => $role,              // <-- важно за фронтенда
+                'id'        => $user->id,
+                'name'      => $user->name,
+                'email'     => $user->email,
+                'role'      => $user->role,          // 'admin' | 'staff'
+                'is_active' => (bool) $user->is_active,
             ],
-        ], 201);
+        ], 200);
     }
 
     // POST /api/logout
@@ -60,17 +58,17 @@ class AuthController extends Controller
     // GET /api/me
     public function me(Request $request)
     {
+        /** @var User $u */
         $u = $request->user();
-        $role = $u->role ?? ($u->is_admin ? 'admin' : 'staff');
 
         return response()->json([
-            'data' => [
-                'id'       => $u->id,
-                'name'     => $u->name,
-                'email'    => $u->email,
-                'is_admin' => (bool) $u->is_admin,
-                'role'     => $role,              // <-- също тук
-            ]
+            'user' => [
+                'id'        => $u->id,
+                'name'      => $u->name,
+                'email'     => $u->email,
+                'role'      => $u->role,            // 'admin' | 'staff'
+                'is_active' => (bool) $u->is_active,
+            ],
         ], 200);
     }
 }
