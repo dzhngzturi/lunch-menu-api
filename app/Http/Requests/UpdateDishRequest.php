@@ -11,13 +11,14 @@ class UpdateDishRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'category_id' => ['sometimes','integer','exists:categories,id'],
-            'name'        => ['sometimes','string','max:255'],
-            'description' => ['sometimes','nullable','string'],
-            'price'       => ['sometimes','numeric','min:0'],
-            'image'       => ['sometimes','nullable','file','image','max:4096'],
-            'menu_type'   => ['sometimes','in:regular,lunch,both'],
-            'station'     => ['sometimes','in:kitchen,bar'], // ← важно
+        'category_id' => ['required','integer','exists:categories,id'],
+        'name'        => ['required','string','max:120'],
+        'description' => ['nullable','string'],
+        'price'       => ['required','numeric','min:0'],
+        'menu_type'   => ['required','in:lunch,regular,both'],
+        'station'     => ['required','in:kitchen,bar'],
+        'image'           => ['nullable','image','max:4096'],
+        'image_existing'  => ['nullable','string'],   // << позволяваме стар път
         ];
     }
 }

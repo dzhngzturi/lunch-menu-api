@@ -3,12 +3,22 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
-use App\Models\Dish; 
+use Illuminate\Support\Facades\Storage;   // <-- ВАЖНО
 
 class Category extends Model
 {
-    protected $fillable = ['name'];
+    protected $fillable = ['name', 'image'];
+    protected $appends  = ['image_url'];
 
-    public function dishes() { return $this->hasMany(Dish::class); }
+    public function dishes()
+    {
+        return $this->hasMany(Dish::class);
+    }
+
+    public function getImageUrlAttribute(): ?string
+    {
+        return $this->image ? Storage::url($this->image) : null;
+        // алтернатива без фасадата:
+        // return $this->image ? url('storage/'.$this->image) : null;
+    }
 }
-

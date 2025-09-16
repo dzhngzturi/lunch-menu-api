@@ -9,6 +9,7 @@ use App\Models\Dish;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 
 class DishController extends Controller
 {
@@ -18,17 +19,43 @@ class DishController extends Controller
         $isPriv = $request->user() && in_array($request->user()->role, ['admin','staff'], true);
 
         $columns = ['id','category_id','name','description','price','image','menu_type'];
-        if ($isPriv) $columns[] = 'station'; // ⬅️ само за логнати admin/staff
+        if ($isPriv) $columns[] = 'station';
 
-        $q = Dish::with('category:id,name')
+        $request->validate([
+            'menu_type' => ['nullable', Rule::in(['lunch','regular'])],
+            'station'   => ['nullable', Rule::in(['kitchen','bar'])],
+            'search'    => ['nullable','string','max:120'],
+            'q'         => ['nullable','string','max:120'],
+        ]);
+
+        $qb = Dish::with('category:id,name')
             ->select($columns)
-            ->orderByDesc('id');
+            ->orderBy('id');
 
+        // филтър по тип меню
         $menuType = $request->query('menu_type');
-        if ($menuType === 'lunch')       $q->whereIn('menu_type', ['lunch', 'both']);
-        elseif ($menuType === 'regular') $q->whereIn('menu_type', ['regular', 'both']);
+        if ($menuType === 'lunch') {
+            $qb->whereIn('menu_type', ['lunch','both']);
+        } elseif ($menuType === 'regular') {
+            $qb->whereIn('menu_type', ['regular','both']);
+        }
 
-        return response()->json(['data' => $q->get()]);
+        // филтър по станция
+        if ($request->filled('station')) {
+            $qb->where('station', $request->station);
+        }
+
+        // case-insensitive търсене
+        $term = trim($request->query('search', $request->query('q', '')));
+        if ($term !== '') {
+            $t = mb_strtolower($term, 'UTF-8');
+            $qb->where(function ($q) use ($t) {
+                $q->whereRaw('LOWER(name) LIKE ?', ["%{$t}%"])
+                  ->orWhereRaw('LOWER(description) LIKE ?', ["%{$t}%"]);
+            });
+        }
+
+        return response()->json(['data' => $qb->get()]);
     }
 
     // GET /api/dishes/{dish}
@@ -38,23 +65,26 @@ class DishController extends Controller
         $dish->load('category:id,name');
 
         if (!$isPriv) {
-            // скрий station за публични
             unset($dish->station);
         }
 
         return response()->json(['data' => $dish]);
     }
 
-    // POST /api/dishes   (multipart за снимка) — само admin (по middleware)
+    // POST /api/dishes
     public function store(StoreDishRequest $request): JsonResponse
     {
         $data = $request->validated();
 
-        // safety default (ако решиш да направиш menu_type optional)
+        // дефолт за menu_type (ако някъде е optional)
         $data['menu_type'] = $data['menu_type'] ?? 'regular';
-        // station идва от $data (валидирано) и влиза в fillable
 
-        if ($request->hasFile('image')) {
+        // 1) избрана налична снимка има приоритет
+        if ($request->filled('image_existing')) {
+            $data['image'] = $request->input('image_existing');
+        }
+        // 2) иначе ако е качен файл
+        elseif ($request->hasFile('image')) {
             if (!Storage::disk('public')->exists('meals')) {
                 Storage::disk('public')->makeDirectory('meals');
             }
@@ -71,7 +101,21 @@ class DishController extends Controller
     {
         $data = $request->validated();
 
-        if ($request->hasFile('image')) {
+        // fallback без ->value (ако не е Enum)
+        $data['menu_type'] = $data['menu_type'] ?? ($dish->menu_type ?? 'regular');
+
+        // 1) избрана налична снимка
+        if ($request->filled('image_existing')) {
+            $newPath = $request->input('image_existing');
+
+            // ако сменяме към различна налична, трием старата (ако е файл в storage)
+            if ($dish->image && $dish->image !== $newPath && Storage::disk('public')->exists($dish->image)) {
+                Storage::disk('public')->delete($dish->image);
+            }
+            $data['image'] = $newPath;
+        }
+        // 2) ако е качен нов файл – качваме и трием старата
+        elseif ($request->hasFile('image')) {
             if (!Storage::disk('public')->exists('meals')) {
                 Storage::disk('public')->makeDirectory('meals');
             }
@@ -80,10 +124,7 @@ class DishController extends Controller
             }
             $data['image'] = $request->file('image')->store('meals', 'public');
         }
-
-        // ако липсва, запази текущото (като string), иначе това от заявката
-        $data['menu_type'] = $data['menu_type'] ?? ($dish->menu_type?->value ?? 'regular');
-        // station е optional (sometimes) – ако липсва, не го пипаме
+        // 3) иначе – не пипаме текущата снимка
 
         $dish->update($data);
 
@@ -93,6 +134,7 @@ class DishController extends Controller
     // DELETE /api/dishes/{dish}
     public function destroy(Dish $dish): JsonResponse
     {
+        // внимавай: ако снимките се ползват от много ястия, тук може да НЕ искаш да триеш физическия файл
         if ($dish->image && Storage::disk('public')->exists($dish->image)) {
             Storage::disk('public')->delete($dish->image);
         }

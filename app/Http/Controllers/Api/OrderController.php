@@ -38,13 +38,21 @@ class OrderController extends Controller
         if ($request->filled('updated_after')) {
             $q->where('updated_at', '>', $request->updated_after);
         }
+        
+        if ($request->filled('created_by')) $q->where('created_by', $request->created_by);
 
         // Зареждаме items; ако има station – ограничаваме още на ниво relation
         if ($station) {
             $q->whereHas('items', fn($qq) => $qq->where('station', $station))
-            ->with(['items' => fn($qq) => $qq->where('station', $station)->orderBy('id')]);
+            ->with([
+                'items'  => fn($qq) => $qq->where('station', $station)->orderBy('id'),
+                'staff:id,name'
+            ]);
         } else {
-            $q->with(['items' => fn($qq) => $qq->orderBy('id')]);
+            $q->with([
+                'items' => fn($qq) => $qq->orderBy('id'),
+                'staff:id,name'
+            ]);
         }
 
         // Пагинация
@@ -87,6 +95,7 @@ class OrderController extends Controller
             'notes'         => $data['notes']         ?? null,
             'status'        => 'new',
             'total_cents'   => 0,
+            'created_by'    => auth()->id(),
         ]);
 
         $total = 0;
@@ -118,7 +127,7 @@ class OrderController extends Controller
         // broadcast
         event(new OrderUpdated($order->fresh('items')));
 
-        return response()->json(['data' => $order->load('items')], 201);
+        return response()->json(['data' => $order->load('items','staff:id,name')], 201);
     }
 
 
@@ -223,7 +232,7 @@ class OrderController extends Controller
         $order->save();
         // broadcast
         event(new OrderUpdated($order->fresh('items')));
-        return response()->json(['data' => $order->fresh('items')]);
+        return response()->json(['data' => $order->load('items','staff:id,name')]);
     }
 
     // PATCH /api/orders/items/{item}/status  { "status": "ready" }
@@ -249,7 +258,7 @@ class OrderController extends Controller
             event(new \App\Events\OrderUpdated($order->fresh('items')));
         }
 
-        return response()->json(['data' => $item]);
+        return response()->json(['data' => $item->load('order.staff:id,name')]);
     }
 
     // DELETE /api/orders/{order} (само admin по route middleware)

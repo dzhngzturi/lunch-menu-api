@@ -2,43 +2,68 @@
 
 namespace App\Http\Controllers\Api;
 
+
 use App\Http\Controllers\Controller;
 use App\Models\Category;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use App\Http\Requests\StoreCategoryRequest;
 use App\Http\Requests\UpdateCategoryRequest;
+
 
 class CategoryController extends Controller
 {
     public function index()
     {
-        return response()->json([
-            'data' => Category::withCount('dishes')->orderBy('id', 'desc')->get(),
-        ]);
+        $q = Category::withCount('dishes')->orderBy('id', 'asc');
+
+        if (request()->filled('search')) {
+            $q->where('name', 'like', '%'.request('search').'%');
+        }
+
+        return response()->json(['data' => $q->get()]);
     }
 
-    // Създаване на категория
     public function store(StoreCategoryRequest $request)
     {
-        $category = Category::create($request->validated());
-        return response()->json(['data' => $category], 201);
+        $data = $request->validated();
+
+        if ($request->hasFile('image')) {
+            // storage/app/public/categories/...
+            $data['image'] = $request->file('image')->store('categories', 'public');
+        }
+
+        $category = Category::create($data);
+
+        return response()->json(['data' => $category->fresh()], 201);
     }
 
-    // Преглед на една категория
     public function show(Category $category)
     {
         return response()->json(['data' => $category->load('dishes')]);
     }
 
-    // Обновяване на категория
     public function update(UpdateCategoryRequest $request, Category $category)
     {
-        $category->update($request->validated());
-        return response()->json(['data' => $category]);
+        $data = $request->validated();
+
+        if ($request->hasFile('image')) {
+            if ($category->image && Storage::disk('public')->exists($category->image)) {
+                Storage::disk('public')->delete($category->image);
+            }
+            $data['image'] = $request->file('image')->store('categories', 'public');
+        }
+
+        $category->update($data);
+
+        return response()->json(['data' => $category->fresh()]);
     }
 
-    // Изтриване на категория
     public function destroy(Category $category)
     {
+        if ($category->image && Storage::disk('public')->exists($category->image)) {
+            Storage::disk('public')->delete($category->image);
+        }
         $category->delete();
         return response()->json([], 204);
     }

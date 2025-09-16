@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\CategoryController;
 use App\Http\Controllers\Api\DishController;
 use App\Http\Controllers\Api\OrderController;
 use App\Http\Controllers\Api\StaffController;
+use App\Http\Controllers\Api\MediaController; 
 
 /*
 |--------------------------------------------------------------------------
@@ -54,6 +55,9 @@ Route::middleware(['auth:sanctum','active'])->group(function () {
     Route::middleware('role:admin')->group(function () {
         Route::apiResource('categories', CategoryController::class)->except(['index', 'show']);
         Route::apiResource('dishes',     DishController::class)    ->except(['index', 'show']);
+        Route::get('images/{dir}', [MediaController::class, 'index']);                 // /api/images/meals
+        Route::get('media/meals', [MediaController::class, 'index'])->defaults('dir', 'meals'); // /api/media/meals
+
 
         // ==== Staff (admin only) ==== 👇 НОВО
         Route::get   ('staff',         [StaffController::class, 'index']);

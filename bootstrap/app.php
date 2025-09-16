@@ -3,6 +3,9 @@
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Middleware\HandleCors; // за CORS
+use App\Http\Middleware\EnsureRole;
+use App\Http\Middleware\EnsureActive;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -12,12 +15,19 @@ return Application::configure(basePath: dirname(__DIR__))
         channels: __DIR__.'/../routes/channels.php',
         health: '/up',
     )
-   ->withMiddleware(function (Middleware $middleware) {
-    $middleware->alias([
-        'role' => \App\Http\Middleware\EnsureRole::class,
-         'active' => \App\Http\Middleware\EnsureActive::class, 
-    ]);
+    ->withMiddleware(function (Middleware $middleware) {
+        // алиаси
+        $middleware->alias([
+            'role'   => EnsureRole::class,
+            'active' => EnsureActive::class,
+        ]);
+
+        // глобално CORS (може и appendToGroup('api', [...]))
+        $middleware->use([
+            HandleCors::class,
+        ]);
     })
-    ->withExceptions(function (Exceptions $exceptions): void {
+    ->withExceptions(function (Exceptions $exceptions) {
         //
-    })->create();
+    })
+    ->create();

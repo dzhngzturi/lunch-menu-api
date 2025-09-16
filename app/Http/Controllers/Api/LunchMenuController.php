@@ -11,16 +11,20 @@ class LunchMenuController extends Controller
      public function index()
     {
       
-      $menu = Category::select('id','name')
-            ->with([
-                'dishes' => function ($q) {
-                    $q->select('id','category_id','name','description','price','image')
-                      ->orderBy('id', 'asc');
-                }
-            ])
-            ->orderBy('id', 'asc')
-            ->get();
+        $cats = Category::query()
+        ->select('id', 'name', 'image')                 // ВАЖНО
+        ->with(['dishes' => function ($q) {
+            $q->select('id', 'category_id', 'name', 'description', 'price', 'image');  // ВАЖНО
+        }])
+        ->orderBy('name')
+        ->get();
 
-        return response()->json(['data' => $menu]);
+        // Ако НЕ си добавил $appends = ['image_url'] в модела:
+        $cats->each->append('image_url');                   // добавя атрибута към JSON
+        $cats->each(function ($c) {
+            $c->dishes->each->append('image_url');          // ако имаш accessor и за Dish
+        });
+
+        return response()->json(['data' => $cats]);
     }
 }
