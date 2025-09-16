@@ -18,22 +18,12 @@ class DatabaseSeeder extends Seeder
 
         // 2) Админ потребител
         User::updateOrCreate(
-            ['email' => 'admin@example.com'],
+            ['email' => 'bgfoodson@gmail.com'],
             [
                 'name'     => 'Admin',
-                'password' => Hash::make('admin123'), // смени по-късно!
+                'password' => Hash::make('bgfoodson16092025.'), // смени по-късно!
                 'role'     => 'admin',
                 'is_active' => true,
-            ]
-        );
-
-        // 3) Служител (staff)
-        User::updateOrCreate(
-            ['email' => 'staff@example.com'],
-            [
-                'name'     => 'Staff User',
-                'password' => Hash::make('staff123'),
-                'role'     => 'staff',
             ]
         );
 
