@@ -57,7 +57,8 @@ Route::middleware(['auth:sanctum','active'])->group(function () {
         Route::apiResource('dishes',     DishController::class)    ->except(['index', 'show']);
         Route::get('images/{dir}', [MediaController::class, 'index']);                 // /api/images/meals
         Route::get('media/meals', [MediaController::class, 'index'])->defaults('dir', 'meals'); // /api/media/meals
-
+        Route::post('dishes/reorder', [DishController::class, 'reorder']);
+        Route::post('categories/reorder', [CategoryController::class, 'reorder']);
 
         // ==== Staff (admin only) ==== 👇 НОВО
         Route::get   ('staff',         [StaffController::class, 'index']);

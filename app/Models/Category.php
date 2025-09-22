@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Storage;   // <-- ВАЖНО
 
 class Category extends Model
 {
-    protected $fillable = ['name', 'image'];
+    protected $fillable = ['name', 'image', 'sort_order'];
     protected $appends  = ['image_url'];
 
     public function dishes()

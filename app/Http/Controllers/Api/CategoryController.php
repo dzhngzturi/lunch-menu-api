@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Api;
 
-
 use App\Http\Controllers\Controller;
 use App\Models\Category;
 use Illuminate\Http\Request;
@@ -10,15 +9,17 @@ use Illuminate\Support\Facades\Storage;
 use App\Http\Requests\StoreCategoryRequest;
 use App\Http\Requests\UpdateCategoryRequest;
 
-
 class CategoryController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
-        $q = Category::withCount('dishes')->orderBy('id', 'asc');
+        $q = Category::withCount('dishes')
+            ->orderBy('sort_order')
+            ->orderBy('id');
 
-        if (request()->filled('search')) {
-            $q->where('name', 'like', '%'.request('search').'%');
+        if ($request->filled('search')) {
+            $term = trim($request->get('search'));
+            $q->where('name', 'like', "%{$term}%");
         }
 
         return response()->json(['data' => $q->get()]);
@@ -29,9 +30,11 @@ class CategoryController extends Controller
         $data = $request->validated();
 
         if ($request->hasFile('image')) {
-            // storage/app/public/categories/...
             $data['image'] = $request->file('image')->store('categories', 'public');
         }
+
+        // новите категории отиват най-отдолу
+        $data['sort_order'] = (int) Category::max('sort_order') + 1;
 
         $category = Category::create($data);
 
@@ -65,6 +68,16 @@ class CategoryController extends Controller
             Storage::disk('public')->delete($category->image);
         }
         $category->delete();
+
         return response()->json([], 204);
+    }
+
+    public function reorder(Request $request)
+    {
+        $ids = $request->input('ids', []);
+        foreach ($ids as $index => $id) {
+            Category::where('id', $id)->update(['sort_order' => $index + 1]);
+        }
+        return response()->json(['ok' => true]);
     }
 }
