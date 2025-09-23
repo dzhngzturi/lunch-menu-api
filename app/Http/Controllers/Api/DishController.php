@@ -140,16 +140,31 @@ class DishController extends Controller
     }
 
     // DELETE /api/dishes/{dish}
-    public function destroy(Dish $dish): JsonResponse
+    public function destroy(Request $request, Dish $dish)
     {
-        // ако снимките са „споделени“, тук може да НЕ трябва да трием файла
-        if ($dish->image && Storage::disk('public')->exists($dish->image)) {
-            Storage::disk('public')->delete($dish->image);
-        }
+        // Запази пътя, защото след delete() няма да е наличен в модела
+        $image = $dish->image;
 
+        // Изтрий самия запис (или $dish->forceDelete() ако ползваш SoftDeletes и искаш твърдо триене)
         $dish->delete();
 
-        return response()->json([], 204);
+        // Ако трябва винаги да пазиш файла (по опция), излез
+        if ($request->boolean('keep_image', false)) {
+            return response()->json(['ok' => true, 'image_kept' => true]);
+        }
+
+        // Трии файла САМО ако вече никой друг запис не сочи към него
+        if ($image) {
+            // Ако ползваш SoftDeletes и не искаш изтритите "меко" записи да се броят:
+            // $stillUsed = Dish::withTrashed()->where('image', $image)->exists();
+            $stillUsed = Dish::where('image', $image)->exists();
+
+            if (!$stillUsed && Storage::disk('public')->exists($image)) {
+                Storage::disk('public')->delete($image);
+            }
+        }
+
+        return response()->json(['ok' => true]);
     }
 
     // POST /api/dishes/reorder

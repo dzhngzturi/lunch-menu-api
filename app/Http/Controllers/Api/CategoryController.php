@@ -75,6 +75,11 @@ class CategoryController extends Controller
     public function reorder(Request $request)
     {
         $ids = $request->input('ids', []);
+        
+         if (!is_array($ids)) {
+        return response()->json(['message' => 'Invalid payload.'], 422);
+        }
+
         foreach ($ids as $index => $id) {
             Category::where('id', $id)->update(['sort_order' => $index + 1]);
         }
