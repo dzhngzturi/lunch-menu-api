@@ -9,6 +9,7 @@ use App\Models\Dish;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use App\Events\OrderUpdated;
+use Carbon\Carbon;
 
 class OrderController extends Controller
 {
@@ -21,27 +22,50 @@ class OrderController extends Controller
             'updated_after' => ['nullable','date'],
             'page'          => ['nullable','integer','min:1'],
             'per_page'      => ['nullable','integer','min:1','max:100'],
+            // филтри по дата
+            'date'          => ['nullable','date_format:Y-m-d'],
+            'from'          => ['nullable','date_format:Y-m-d'],
+            'to'            => ['nullable','date_format:Y-m-d'],
+            'tz'            => ['nullable','string'], // напр. Europe/Sofia
+            // (по желание) валидации за ползваните по-долу:
+            'table_no'      => ['nullable','string','max:50'],
+            'created_by'    => ['nullable','integer'],
         ]);
 
         $station = $request->query('station');
         $perPage = (int) $request->query('per_page', 20);
-
         $q = Order::query()->latest('id');
-        
-        if ($request->filled('table_no')) {
-            $q->where('table_no', $request->table_no);
+
+        // 🔎 Филтър: по маса / статус / updated_after / created_by
+        if ($request->filled('table_no'))    $q->where('table_no', $request->table_no);
+        if ($request->filled('status'))      $q->where('status', $request->status);
+        if ($request->filled('updated_after')) $q->where('updated_at', '>', $request->updated_after);
+        if ($request->filled('created_by'))  $q->where('created_by', $request->created_by);
+
+        // 🆕 Филтър по ден/диапазон (по подразбиране: "днес")
+        $tz = $request->query('tz', config('app.timezone', 'Europe/Sofia'));
+
+        if ($request->filled('from') && $request->filled('to')) {
+            // диапазон [from..to] по локално време
+            $startLocal = Carbon::parse($request->query('from'), $tz)->startOfDay();
+            $endLocal   = Carbon::parse($request->query('to'),   $tz)->endOfDay();
+            $q->whereBetween('created_at', [
+                $startLocal->copy()->timezone('UTC'),
+                $endLocal->copy()->timezone('UTC'),
+            ]);
+        } else {
+            // единична дата (или днес)
+            $dayLocal = $request->filled('date')
+                ? Carbon::parse($request->query('date'), $tz)
+                : Carbon::today($tz);
+
+            $startUtc = $dayLocal->copy()->startOfDay()->timezone('UTC');
+            $endUtc   = $dayLocal->copy()->endOfDay()->timezone('UTC');
+
+            $q->whereBetween('created_at', [$startUtc, $endUtc]);
         }
 
-        if ($request->filled('status')) {
-            $q->where('status', $request->status);
-        }
-        if ($request->filled('updated_after')) {
-            $q->where('updated_at', '>', $request->updated_after);
-        }
-        
-        if ($request->filled('created_by')) $q->where('created_by', $request->created_by);
-
-        // Зареждаме items; ако има station – ограничаваме още на ниво relation
+        // Зареждане на релации + station филтър върху items
         if ($station) {
             $q->whereHas('items', fn($qq) => $qq->where('station', $station))
             ->with([
@@ -56,14 +80,10 @@ class OrderController extends Controller
         }
 
         // Пагинация
-        $orders = $q->paginate($perPage)
-            ->through(function (Order $order) {
-                // тук можеш да модифицираш всеки order преди да излезе в отговора
-                return $order;
-            });
+        $orders = $q->paginate($perPage)->through(fn (Order $order) => $order);
 
         return response()->json([
-            'data' => $orders->items(),   // текущата страница
+            'data' => $orders->items(),
             'meta' => [
                 'current_page' => $orders->currentPage(),
                 'per_page'     => $orders->perPage(),
